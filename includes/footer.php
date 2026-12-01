@@ -22,15 +22,14 @@ if (!function_exists('getSetting')) {
 // $conn is expected to be available (set in header.php / config/database.php)
 $footer_phone   = isset($conn) ? getSetting($conn, 'school_phone',   '09125128213') : '09125128213';
 $footer_email   = isset($conn) ? getSetting($conn, 'school_email',   'golaedu2026@gmail.com') : 'golaedu2026@gmail.com';
-$footer_address = isset($conn) ? getSetting($conn, 'school_address', 'Ntezi, Ishielu LGA, Ebonyi State, Nigeria') : 'Ntezi, Ishielu LGA, Ebonyi State, Nigeria';
 $footer_name    = isset($conn) ? getSetting($conn, 'school_name',    'Goodness Omogo Leadership Academy') : 'Goodness Omogo Leadership Academy';
 $footer_tagline = isset($conn) ? getSetting($conn, 'school_tagline',  'To Learn • To Grow • To Lead') : 'To Learn • To Grow • To Lead';
 ?>
 <footer class="bg-primary text-white mt-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10 md:gap-12">
             <!-- School Info -->
-            <div>
+            <div class="col-span-2 md:col-span-1">
                 <div class="flex items-center gap-3 mb-6">
                     <img src="<?php echo $base_path; ?>asset/favicon.png" 
                          alt="Logo" 
@@ -72,13 +71,9 @@ $footer_tagline = isset($conn) ? getSetting($conn, 'school_tagline',  'To Learn 
             </div>
             
             <!-- Contact Info -->
-            <div>
+            <div class="col-span-2 md:col-span-1">
                 <h3 class="text-gold font-semibold text-lg mb-4 uppercase tracking-wider">Contact Us</h3>
                 <ul class="space-y-4 text-sm">
-                    <li class="flex items-start gap-3">
-                        <span class="material-symbols-outlined text-gold mt-0.5">location_on</span>
-                        <span class="text-slate-300"><?php echo htmlspecialchars($footer_address); ?></span>
-                    </li>
                     <li class="flex items-center gap-3">
                         <span class="material-symbols-outlined text-gold">phone</span>
                         <a href="tel:<?php echo preg_replace('/\s+/', '', $footer_phone); ?>" class="text-slate-300 hover:text-gold transition-colors"><?php echo htmlspecialchars($footer_phone); ?></a>
@@ -118,8 +113,26 @@ $footer_tagline = isset($conn) ? getSetting($conn, 'school_tagline',  'To Learn 
             </div>
         </div>
         
+        <!-- Addresses -->
+        <div class="border-t border-slate-700 mt-10 pt-6 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+            <div class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-gold">location_on</span>
+                <address class="not-italic text-slate-300 leading-relaxed">
+                    <span class="block font-semibold text-gold uppercase tracking-wider mb-1">School Address</span>
+                    Goodness Omogo Leadership Academy, Ntezi, Ishielu Local Government Area, Ebonyi State, Nigeria.
+                </address>
+            </div>
+            <div class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-gold">apartment</span>
+                <address class="not-italic text-slate-300 leading-relaxed">
+                    <span class="block font-semibold text-gold uppercase tracking-wider mb-1">Liaison Office</span>
+                    Legacy Villa Plaza, Shop A25, No. 29 Odunukwe Street, Abakaliki, Ebonyi State, Nigeria.
+                </address>
+            </div>
+        </div>
+
         <!-- Bottom Bar -->
-        <div class="border-t border-slate-700 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="border-t border-slate-700 mt-6 pt-6 flex flex-col md:flex-row justify-between items-center gap-4">
             <p class="text-slate-400 text-sm text-center md:text-left">
                 © <?php echo date('Y'); ?> <?php echo htmlspecialchars($footer_name); ?>. All rights reserved. 
                 <span class="hidden md:inline">Powered by Academic Excellence</span>

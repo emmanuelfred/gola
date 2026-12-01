@@ -4,6 +4,8 @@ require_once 'includes/permission_helper.php';
 requirePermission('results');
 require_once 'includes/enrollment_helper.php';
 $page_title = "Enter Student Results";
+require_once __DIR__ . '/../includes/results_helper.php';
+ensureResultsSchema($conn);
 
 $session_id = intval($_GET['session_id'] ?? $_POST['session_id'] ?? 0);
 $term_id    = intval($_GET['term_id']    ?? $_POST['term_id']    ?? 0);
@@ -45,16 +47,6 @@ $subjects_q = $conn->query("
 ");
 $subjects = $subjects_q->fetch_all(MYSQLI_ASSOC);
 
-// Grade helper
-function calcGrade($score) {
-    global $conn;
-    $stmt = $conn->prepare("SELECT grade, remark FROM grading_system WHERE ? BETWEEN min_score AND max_score LIMIT 1");
-    $stmt->bind_param("d", $score);
-    $stmt->execute();
-    $r = $stmt->get_result()->fetch_assoc();
-    return $r ?: ['grade'=>'F9','remark'=>'Fail'];
-}
-
 $success = '';
 $error   = '';
 $tab     = $_GET['tab'] ?? $_POST['tab'] ?? 'scores';
@@ -62,127 +54,82 @@ $tab     = $_GET['tab'] ?? $_POST['tab'] ?? 'scores';
 // ── SAVE SCORES ───────────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_results'])) {
     $subject_ids = $_POST['subject_ids'] ?? [];
-    $ca1_scores  = $_POST['ca1']         ?? [];
-    $ca2_scores  = $_POST['ca2']         ?? [];
-    $exam_scores = $_POST['exam']        ?? [];
     $remarks     = $_POST['remarks']     ?? [];
 
-    $saved  = 0;
-    $errors = [];
+    $saved   = 0;
+    $changed = false;
+    $errors  = [];
 
     foreach ($subject_ids as $i => $subj_id) {
         $subj_id = intval($subj_id);
-        $ca1     = floatval($ca1_scores[$i] ?? 0);
-        $ca2     = floatval($ca2_scores[$i] ?? 0);
-        $exam    = floatval($exam_scores[$i] ?? 0);
+        $scores  = readScoreRow([
+            'ca1'  => $_POST['ca1'][$i]  ?? '', 'ca2'  => $_POST['ca2'][$i]  ?? '',
+            'ca3'  => $_POST['ca3'][$i]  ?? '', 'exam' => $_POST['exam'][$i] ?? '',
+        ]);
+        if ($scores === null) continue;                       // blank row
+        if (is_string($scores)) { $errors[] = "Row ".($i+1).": $scores"; continue; }
 
-        // Skip fully blank rows
-        if ($ca1 == 0 && $ca2 == 0 && $exam == 0) continue;
-
-        if ($ca1  > 20) { $errors[] = "Row ".($i+1).": CA1 cannot exceed 20"; continue; }
-        if ($ca2  > 20) { $errors[] = "Row ".($i+1).": CA2 cannot exceed 20"; continue; }
-        if ($exam > 60) { $errors[] = "Row ".($i+1).": Exam cannot exceed 60"; continue; }
-
-        $total      = $ca1 + $ca2 + $exam;
-        $grade_info = calcGrade($total);
-        $remark     = trim($remarks[$i] ?? '') ?: $grade_info['remark'];
-
-        $stmt = $conn->prepare("
-            INSERT INTO results
-                (student_id, subject_id, class_id, session_id, term_id,
-                 ca1, ca2, exam_score, total_score, grade, remark, entered_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE
-                ca1=VALUES(ca1), ca2=VALUES(ca2),
-                exam_score=VALUES(exam_score),
-                total_score=VALUES(total_score),
-                grade=VALUES(grade), remark=VALUES(remark),
-                entered_by=VALUES(entered_by)
-        ");
-        $stmt->bind_param("iiiiiddddssi",
-            $student_db_id, $subj_id, $class_id, $session_id, $term_id,
-            $ca1, $ca2, $exam, $total, $grade_info['grade'], $remark, $admin_id);
-        if ($stmt->execute()) $saved++;
+        if (saveSubjectScore($conn, $student_db_id, $subj_id, $class_id, $session_id, $term_id,
+                             $scores, $remarks[$i] ?? '', (int)$admin_id)) $changed = true;
+        $saved++;
     }
 
     if ($saved > 0) {
         logActivity('enter_student_results',
             "Saved $saved subject scores for {$student_info['first_name']} {$student_info['last_name']}");
         $success = "Scores saved for <strong>$saved subject(s)</strong> successfully!";
+        if ($changed) {
+            $hidden = invalidateClassResults($conn, $class_id, $session_id, $term_id);
+            $success .= ' Positions for this class were cleared'.($hidden ? ' and its published results are hidden' : '').' until you calculate and publish again.';
+        }
     }
     if ($errors) $error = implode('<br>', $errors);
     $tab = 'scores';
 }
 
-// ── SAVE SUMMARY ─────────────────────────────────────────────────────────────
+// ── SAVE COMMENTS, ATTENDANCE & RATINGS ──────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_summary'])) {
-    $res = $conn->query("SELECT COUNT(*) as cnt, SUM(total_score) as total
-                         FROM results WHERE student_id=$student_db_id AND session_id=$session_id AND term_id=$term_id");
-    $rdata = $res->fetch_assoc();
+    $ap = ($_POST['att_present'] ?? '') === '' ? null : intval($_POST['att_present']);
+    $at = ($_POST['att_total']   ?? '') === '' ? null : intval($_POST['att_total']);
+    $tc = trim($_POST['teacher_comment'] ?? '');
+    $tn = trim($_POST['teacher_name'] ?? '');
+    $pc = trim($_POST['principal_comment'] ?? '');
+    $pn = trim($_POST['principal_name'] ?? '');
+    $next_term = trim($_POST['next_term_begins'] ?? '') ?: null;
 
-    if (!$rdata || $rdata['cnt'] == 0) {
-        $error = 'No scores found for this student this term. Enter scores first.';
-        $tab   = 'summary';
-    } else {
-        $total_subj  = intval($rdata['cnt']);
-        $total_score = floatval($rdata['total']);
-        $avg         = round($total_score / $total_subj, 2);
-        $grade_info  = calcGrade($avg);
+    $stmt = $conn->prepare("
+        INSERT INTO result_summary
+            (student_id, class_id, session_id, term_id, attendance_present, attendance_total,
+             class_teacher_comment, class_teacher_name, principal_comment, principal_name, next_term_begins)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        ON DUPLICATE KEY UPDATE
+            attendance_present=VALUES(attendance_present), attendance_total=VALUES(attendance_total),
+            class_teacher_comment=VALUES(class_teacher_comment), class_teacher_name=VALUES(class_teacher_name),
+            principal_comment=VALUES(principal_comment), principal_name=VALUES(principal_name),
+            next_term_begins=VALUES(next_term_begins)
+    ");
+    $stmt->bind_param("iiiiiisssss", $student_db_id, $class_id, $session_id, $term_id,
+        $ap, $at, $tc, $tn, $pc, $pn, $next_term);
+    $stmt->execute();
 
-        $pos        = trim($_POST['overall_position'] ?? '');
-        $cs         = intval($_POST['class_size'] ?? 0);
-        $ap         = intval($_POST['att_present'] ?? 0);
-        $at         = intval($_POST['att_total'] ?? 0);
-        $tc         = trim($_POST['teacher_comment'] ?? '');
-        $tn         = trim($_POST['teacher_name'] ?? '');
-        $pc         = trim($_POST['principal_comment'] ?? '');
-        $pn         = trim($_POST['principal_name'] ?? 'DR. SAMUEL OMOGO');
-        $next_term  = trim($_POST['next_term_begins'] ?? '') ?: null;
-        $result_uid = 'GOLA-'.date('Y').'-'.str_pad($student_db_id, 5, '0', STR_PAD_LEFT);
-
-        $stmt = $conn->prepare("
-            INSERT INTO result_summary
-                (student_id, class_id, session_id, term_id,
-                 total_subjects, total_score, average_score, overall_grade,
-                 overall_position, class_size, attendance_present, attendance_total,
-                 class_teacher_comment, class_teacher_name,
-                 principal_comment, principal_name,
-                 next_term_begins, result_unique_id, date_issued, published)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), 1)
-            ON DUPLICATE KEY UPDATE
-                total_subjects=VALUES(total_subjects),
-                total_score=VALUES(total_score),
-                average_score=VALUES(average_score),
-                overall_grade=VALUES(overall_grade),
-                overall_position=VALUES(overall_position),
-                class_size=VALUES(class_size),
-                attendance_present=VALUES(attendance_present),
-                attendance_total=VALUES(attendance_total),
-                class_teacher_comment=VALUES(class_teacher_comment),
-                class_teacher_name=VALUES(class_teacher_name),
-                principal_comment=VALUES(principal_comment),
-                principal_name=VALUES(principal_name),
-                next_term_begins=VALUES(next_term_begins),
-                result_unique_id=VALUES(result_unique_id),
-                published=1
-        ");
-        // types: i i i i  i  d  d  s   s   i  i  i   s   s   s   s   s    s
-        //        sid cid ses tid tsub tsc avg grd pos cs  ap  at  tc  tn  pc  pn  nxt uid
-        $stmt->bind_param("iiiiiddssiiissssss",
-            $student_db_id, $class_id, $session_id, $term_id,
-            $total_subj, $total_score, $avg, $grade_info['grade'],
-            $pos, $cs, $ap, $at,
-            $tc, $tn, $pc, $pn, $next_term, $result_uid);
-
-        if ($stmt->execute()) {
-            logActivity('publish_student_result',
-                "Published result for {$student_info['first_name']} {$student_info['last_name']}");
-            $success = "Result published successfully for this student!";
-        } else {
-            $error = 'Error saving summary: '.$conn->error;
+    // Ratings: keep only known items scored 1 to 5
+    $ratings = [];
+    foreach (['psychomotor' => RESULT_PSYCHOMOTOR, 'affective' => RESULT_AFFECTIVE] as $group => $items) {
+        foreach ($items as $i => $item) {
+            $value = intval($_POST[$group][$i] ?? 0);
+            if ($value >= 1 && $value <= 5) $ratings[$item] = $value;
         }
-        $tab = 'summary';
     }
+    $json = json_encode($ratings);
+    $stmt = $conn->prepare("INSERT INTO result_ratings (student_id, session_id, term_id, ratings) VALUES (?,?,?,?)
+                            ON DUPLICATE KEY UPDATE ratings=VALUES(ratings)");
+    $stmt->bind_param("iiis", $student_db_id, $session_id, $term_id, $json);
+    $stmt->execute();
+
+    logActivity('save_result_comments',
+        "Saved comments and ratings for {$student_info['first_name']} {$student_info['last_name']}");
+    $success = "Comments, attendance and ratings saved.";
+    $tab = 'summary';
 }
 
 // ── Existing scores for this student this term ────────────────────────────────
@@ -199,11 +146,17 @@ $summary = $conn->query("
     WHERE student_id=$student_db_id AND session_id=$session_id AND term_id=$term_id
 ")->fetch_assoc();
 
-// Running totals
-$entered_count = count($existing);
-$grand_total   = array_sum(array_column($existing, 'total_score'));
+// Saved ratings
+$rating_row = $conn->query("SELECT ratings FROM result_ratings
+    WHERE student_id=$student_db_id AND session_id=$session_id AND term_id=$term_id")->fetch_assoc();
+$saved_ratings = $rating_row ? (json_decode($rating_row['ratings'], true) ?: []) : [];
+
+// Running totals (old-format scores are not counted)
+$current_rows  = array_filter($existing, fn($r) => $r['ca3'] !== null);
+$entered_count = count($current_rows);
+$grand_total   = array_sum(array_column($current_rows, 'total_score'));
 $average       = $entered_count > 0 ? round($grand_total / $entered_count, 2) : 0;
-$overall_grade = $entered_count > 0 ? calcGrade($average) : null;
+$overall_grade = $entered_count > 0 ? gradeFor($average) : null;
 
 // Back URL
 $back_url = 'student_results.php?session_id='.$session_id.'&term_id='.$term_id.'&class_id='.$class_id;
@@ -318,7 +271,7 @@ input:focus{outline:none;}
     </a>
     <a href="?session_id=<?php echo $session_id; ?>&term_id=<?php echo $term_id; ?>&class_id=<?php echo $class_id; ?>&student_id=<?php echo $student_db_id; ?>&tab=summary"
        class="px-5 py-2.5 rounded-lg text-sm font-semibold transition-all <?php echo $tab==='summary'?'bg-white text-primary shadow-sm':'text-slate-600 hover:text-primary'; ?>">
-        <span class="material-symbols-outlined text-sm align-middle mr-1">summarize</span>Summary & Publish
+        <span class="material-symbols-outlined text-sm align-middle mr-1">summarize</span>Comments & Ratings
         <?php if ($summary && $summary['published']): ?>
         <span class="ml-1 px-1.5 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">Published</span>
         <?php endif; ?>
@@ -347,11 +300,12 @@ input:focus{outline:none;}
 
     <!-- Scoring guide -->
     <div class="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-xl flex flex-wrap gap-4 text-xs text-blue-800">
-        <span><strong>CA1</strong> — max 20 marks</span>
-        <span><strong>CA2</strong> — max 20 marks</span>
-        <span><strong>Exam</strong> — max 60 marks</span>
+        <span><strong>1st CA</strong> — max 10 marks</span>
+        <span><strong>2nd CA</strong> — max 10 marks</span>
+        <span><strong>3rd CA</strong> — max 10 marks</span>
+        <span><strong>Exam</strong> — max 70 marks</span>
         <span class="font-bold">Total = 100</span>
-        <span class="ml-auto text-blue-600">Leave all three blank to skip a subject</span>
+        <span class="ml-auto text-blue-600">Leave all four blank to skip a subject</span>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -371,9 +325,10 @@ input:focus{outline:none;}
                         <th class="px-4 py-3 text-left font-semibold text-slate-500 uppercase w-8">#</th>
                         <th class="px-4 py-3 text-left font-semibold text-slate-500 uppercase">Subject</th>
                         <th class="px-4 py-3 text-center font-semibold text-slate-500 uppercase w-10">Code</th>
-                        <th class="px-4 py-3 text-center font-semibold text-blue-600 uppercase w-20">CA1<br><span class="text-slate-400 normal-case font-normal">/20</span></th>
-                        <th class="px-4 py-3 text-center font-semibold text-blue-700 uppercase w-20">CA2<br><span class="text-slate-400 normal-case font-normal">/20</span></th>
-                        <th class="px-4 py-3 text-center font-semibold text-primary uppercase w-20">Exam<br><span class="text-slate-400 normal-case font-normal">/60</span></th>
+                        <th class="px-4 py-3 text-center font-semibold text-blue-600 uppercase w-20">1st CA<br><span class="text-slate-400 normal-case font-normal">/10</span></th>
+                        <th class="px-4 py-3 text-center font-semibold text-blue-700 uppercase w-20">2nd CA<br><span class="text-slate-400 normal-case font-normal">/10</span></th>
+                        <th class="px-4 py-3 text-center font-semibold text-blue-800 uppercase w-20">3rd CA<br><span class="text-slate-400 normal-case font-normal">/10</span></th>
+                        <th class="px-4 py-3 text-center font-semibold text-primary uppercase w-20">Exam<br><span class="text-slate-400 normal-case font-normal">/70</span></th>
                         <th class="px-4 py-3 text-center font-semibold text-gold uppercase w-20">Total<br><span class="text-slate-400 normal-case font-normal">/100</span></th>
                         <th class="px-4 py-3 text-center font-semibold text-slate-500 uppercase w-16">Grade</th>
                         <th class="px-4 py-3 text-left font-semibold text-slate-500 uppercase">Remark</th>
@@ -382,16 +337,8 @@ input:focus{outline:none;}
                 <tbody class="divide-y divide-slate-100" id="subjectTableBody">
                     <?php foreach ($subjects as $i => $subj):
                         $ex         = $existing[$subj['id']] ?? null;
-                        $grade_info = $ex ? calcGrade($ex['total_score']) : null;
-                        $gc = '';
-                        if ($grade_info) {
-                            $g = $grade_info['grade'];
-                            if ($g==='A1') $gc='text-green-600 font-bold';
-                            elseif (in_array($g,['B2','B3'])) $gc='text-blue-600 font-bold';
-                            elseif (in_array($g,['C4','C5','C6'])) $gc='text-yellow-600 font-bold';
-                            elseif ($g==='D7') $gc='text-orange-600 font-bold';
-                            else $gc='text-red-600 font-bold';
-                        }
+                        $grade_info = ($ex && $ex['ca3'] !== null) ? gradeFor((float)$ex['total_score']) : null;
+                        $gc         = $grade_info ? gradeCssClass($grade_info['grade']) : '';
                         $cat_dot = ['Core'=>'bg-blue-400','Elective'=>'bg-amber-400','Vocational'=>'bg-green-400'];
                         $dot = $cat_dot[$subj['category']] ?? 'bg-slate-400';
                     ?>
@@ -402,6 +349,9 @@ input:focus{outline:none;}
                                 <span class="w-1.5 h-1.5 rounded-full <?php echo $dot; ?> flex-shrink-0"></span>
                                 <div>
                                     <span class="font-semibold text-slate-800"><?php echo htmlspecialchars($subj['subject_name']); ?></span>
+                                    <?php if ($ex && $ex['ca3'] === null): ?>
+                                <p class="text-xs font-normal text-red-500">Old format (<?php echo formatScore($ex['ca1']).' / '.formatScore($ex['ca2']).' / '.formatScore($ex['exam_score']); ?>). Re-enter.</p>
+                            <?php endif; ?>
                                     <p class="text-xs <?php echo $subj['teacher_id'] ? 'text-slate-400' : 'text-amber-500'; ?>">
                                         <?php echo $subj['teacher_id'] ? htmlspecialchars($subj['teacher_first'].' '.$subj['teacher_last']) : 'No teacher assigned'; ?>
                                     </p>
@@ -411,28 +361,34 @@ input:focus{outline:none;}
                         </td>
                         <td class="px-4 py-2.5 text-center font-mono text-xs text-primary font-bold"><?php echo htmlspecialchars($subj['subject_code']); ?></td>
                         <td class="px-2 py-2">
-                            <input type="number" name="ca1[]" min="0" max="20" step="0.5"
-                                value="<?php echo $ex ? $ex['ca1'] : ''; ?>"
+                            <input type="number" name="ca1[]" min="0" max="10" step="0.5"
+                                value="<?php echo ($ex && $ex['ca3'] !== null) ? formatScore($ex['ca1']) : ''; ?>"
                                 class="score-input w-16 text-center border border-slate-200 rounded-lg py-1.5 text-sm focus:border-gold focus:ring-1 focus:ring-gold/30"
-                                data-max="20" placeholder="0">
+                                data-max="10" placeholder="0">
                         </td>
                         <td class="px-2 py-2">
-                            <input type="number" name="ca2[]" min="0" max="20" step="0.5"
-                                value="<?php echo $ex ? $ex['ca2'] : ''; ?>"
+                            <input type="number" name="ca2[]" min="0" max="10" step="0.5"
+                                value="<?php echo ($ex && $ex['ca3'] !== null) ? formatScore($ex['ca2']) : ''; ?>"
                                 class="score-input w-16 text-center border border-slate-200 rounded-lg py-1.5 text-sm focus:border-gold focus:ring-1 focus:ring-gold/30"
-                                data-max="20" placeholder="0">
+                                data-max="10" placeholder="0">
                         </td>
                         <td class="px-2 py-2">
-                            <input type="number" name="exam[]" min="0" max="60" step="0.5"
-                                value="<?php echo $ex ? $ex['exam_score'] : ''; ?>"
+                            <input type="number" name="ca3[]" min="0" max="10" step="0.5"
+                                value="<?php echo ($ex && $ex['ca3'] !== null) ? formatScore($ex['ca3']) : ''; ?>"
                                 class="score-input w-16 text-center border border-slate-200 rounded-lg py-1.5 text-sm focus:border-gold focus:ring-1 focus:ring-gold/30"
-                                data-max="60" placeholder="0">
+                                data-max="10" placeholder="0">
+                        </td>
+                        <td class="px-2 py-2">
+                            <input type="number" name="exam[]" min="0" max="70" step="0.5"
+                                value="<?php echo ($ex && $ex['ca3'] !== null) ? formatScore($ex['exam_score']) : ''; ?>"
+                                class="score-input w-16 text-center border border-slate-200 rounded-lg py-1.5 text-sm focus:border-gold focus:ring-1 focus:ring-gold/30"
+                                data-max="70" placeholder="0">
                         </td>
                         <td class="px-4 py-2.5 text-center font-bold text-primary total-cell">
-                            <?php echo $ex ? number_format($ex['total_score'],1) : '—'; ?>
+                            <?php echo $grade_info ? formatScore($ex['total_score']) : '—'; ?>
                         </td>
                         <td class="px-4 py-2.5 text-center grade-cell <?php echo $gc; ?>">
-                            <?php echo $ex ? ($grade_info['grade'] ?? '—') : '—'; ?>
+                            <?php echo $grade_info['grade'] ?? '—'; ?>
                         </td>
                         <td class="px-2 py-2">
                             <input type="text" name="remarks[]"
@@ -456,7 +412,7 @@ input:focus{outline:none;}
             </a>
             <span class="ml-auto text-xs text-slate-400">
                 <span class="material-symbols-outlined text-xs align-middle">info</span>
-                After saving, go to <strong>Summary & Publish</strong> tab.
+                When the whole class is in, use <a class="font-bold text-primary underline" href="publish_results.php?session_id=<?php echo $session_id; ?>&term_id=<?php echo $term_id; ?>&class_id=<?php echo $class_id; ?>">Publish Class Results</a>.
             </span>
         </div>
     </div>
@@ -499,18 +455,6 @@ input:focus{outline:none;}
 
         <div class="grid md:grid-cols-3 gap-4">
             <div>
-                <label class="text-xs font-semibold text-slate-600 mb-1 block">Position in Class</label>
-                <input type="text" name="overall_position"
-                    value="<?php echo htmlspecialchars($summary['overall_position'] ?? ''); ?>"
-                    class="w-full border-slate-200 rounded-xl text-sm focus:ring-gold focus:border-gold" placeholder="e.g. 3rd">
-            </div>
-            <div>
-                <label class="text-xs font-semibold text-slate-600 mb-1 block">Class Size</label>
-                <input type="number" name="class_size"
-                    value="<?php echo $summary['class_size'] ?? ''; ?>"
-                    class="w-full border-slate-200 rounded-xl text-sm focus:ring-gold focus:border-gold" placeholder="e.g. 35">
-            </div>
-            <div>
                 <label class="text-xs font-semibold text-slate-600 mb-1 block">Next Term Begins</label>
                 <input type="date" name="next_term_begins"
                     value="<?php echo $summary['next_term_begins'] ?? ''; ?>"
@@ -543,7 +487,7 @@ input:focus{outline:none;}
             <div>
                 <label class="text-xs font-semibold text-slate-600 mb-1 block">Principal's Name</label>
                 <input type="text" name="principal_name"
-                    value="<?php echo htmlspecialchars($summary['principal_name'] ?? 'DR. SAMUEL OMOGO'); ?>"
+                    value="<?php echo htmlspecialchars($summary['principal_name'] ?? ''); ?>"
                     class="w-full border-slate-200 rounded-xl text-sm focus:ring-gold focus:border-gold">
             </div>
         </div>
@@ -564,11 +508,34 @@ input:focus{outline:none;}
                 ><?php echo htmlspecialchars($summary['principal_comment'] ?? ''); ?></textarea>
         </div>
 
+        <div class="grid lg:grid-cols-2 gap-6">
+            <?php foreach ([
+                'psychomotor' => ['Psychomotor Domain', RESULT_PSYCHOMOTOR],
+                'affective'   => ['Affective Domain',   RESULT_AFFECTIVE],
+            ] as $group => [$heading, $items]): ?>
+            <div>
+                <h4 class="text-sm font-bold text-slate-800 mb-2"><?php echo $heading; ?> <span class="font-normal text-slate-400">(5 = best, 1 = lowest)</span></h4>
+                <div class="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                    <?php foreach ($items as $i => $item): ?>
+                    <label class="flex items-center justify-between gap-3 px-3 py-1.5 text-sm text-slate-700">
+                        <?php echo htmlspecialchars($item); ?>
+                        <select name="<?php echo $group; ?>[<?php echo $i; ?>]" class="w-20 border-slate-200 rounded-lg text-sm py-1">
+                            <option value="">—</option>
+                            <?php for ($n = 5; $n >= 1; $n--): ?>
+                            <option value="<?php echo $n; ?>" <?php echo ((int)($saved_ratings[$item] ?? 0)) === $n ? 'selected' : ''; ?>><?php echo $n; ?></option>
+                            <?php endfor; ?>
+                        </select>
+                    </label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+
         <div class="flex flex-wrap gap-3 pt-2 border-t border-slate-100">
             <button type="submit" name="save_summary" value="1"
                 class="inline-flex items-center gap-2 bg-primary text-white px-6 py-3 rounded-xl font-bold hover:bg-primary/90 transition-all shadow-sm">
-                <span class="material-symbols-outlined">publish</span>
-                <?php echo ($summary && $summary['published']) ? 'Update & Re-Publish' : 'Save & Publish Result'; ?>
+                <span class="material-symbols-outlined">save</span>Save Comments & Ratings
             </button>
             <a href="?session_id=<?php echo $session_id; ?>&term_id=<?php echo $term_id; ?>&class_id=<?php echo $class_id; ?>&student_id=<?php echo $student_db_id; ?>&tab=scores"
                class="inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-5 py-3 rounded-xl font-semibold hover:bg-slate-50 transition-all text-sm">
@@ -589,17 +556,14 @@ input:focus{outline:none;}
 
 <script>
 // ── Live score calculation ──────────────────────────────────────────
-const GRADES=[
-    [75,100,'A1'],[70,74,'B2'],[65,69,'B3'],[60,64,'C4'],
-    [55,59,'C5'],[50,54,'C6'],[45,49,'D7'],[40,44,'E8'],[0,39,'F9']
-];
-function getGrade(t){for(const[min,max,g]of GRADES)if(t>=min&&t<=max)return g;return 'F9';}
-function gradeClass(g){
-    if(g==='A1')return'text-green-600 font-bold';
-    if(g[0]==='B')return'text-blue-600 font-bold';
-    if(g[0]==='C')return'text-yellow-600 font-bold';
-    if(g==='D7')return'text-orange-600 font-bold';
-    return'text-red-600 font-bold';
+const GRADES = <?php echo json_encode(array_map(fn($g) => [$g['min'], $g['grade']], RESULT_GRADES)); ?>;
+function getGrade(t) {
+    for (const [min, g] of GRADES) if (t >= min) return g;
+    return 'F';
+}
+function gradeClass(g) {
+    return {A:'text-green-600 font-bold', B:'text-blue-600 font-bold', C:'text-yellow-600 font-bold',
+            D:'text-orange-600 font-bold', E:'text-orange-600 font-bold'}[g] || 'text-red-600 font-bold';
 }
 
 // Running totals for the header banner

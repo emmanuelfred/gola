@@ -57,16 +57,16 @@ include 'includes/header.php';
                 </p>
             </div>
 
-            <!-- Image Right -->
-            <div class="relative">
+            <!-- Video Right -->
+            <div>
                 <div class="bg-gradient-to-br from-gold/20 to-primary/20 rounded-3xl p-2">
-                    <img src="./asset/nwobi.jpeg"
-                         alt="GOLA Campus"
-                         class="w-full rounded-2xl shadow-2xl object-cover h-72 lg:h-80">
-                </div>
-                <div class="absolute -bottom-4 -left-4 bg-gold text-primary px-5 py-3 rounded-2xl shadow-xl">
-                    <p class="text-2xl font-display font-bold">500+</p>
-                    <p class="text-xs font-semibold uppercase">Boreholes Drilled</p>
+                    <iframe src="https://www.youtube-nocookie.com/embed/D6FFim8NV84?rel=0"
+                            title="Goodness Omogo Leadership Academy video"
+                            class="block w-full aspect-video rounded-2xl shadow-2xl"
+                            loading="lazy"
+                            referrerpolicy="strict-origin-when-cross-origin"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowfullscreen></iframe>
                 </div>
             </div>
         </div>
@@ -463,7 +463,7 @@ lightbox.addEventListener('click', (e) => {
 });
 </script>
 
-<!-- Leadership Team -->
+<!-- Leadership Team 
 <section class="py-20 bg-slate-50 dark:bg-slate-900">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="text-center mb-16">
@@ -473,7 +473,7 @@ lightbox.addEventListener('click', (e) => {
         
         <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
             
-            <!-- Principal -->
+
             <div class="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all group">
                 <div class="h-64 bg-gradient-to-br from-primary to-slate-700 overflow-hidden">
                     <img src="./asset/princpal.jpeg" 
@@ -487,7 +487,7 @@ lightbox.addEventListener('click', (e) => {
                 </div>
             </div>
             
-            <!-- Vice Principal -->
+         
             <div class="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all group">
                 <div class="h-64 bg-gradient-to-br from-gold to-amber-700">
                     <img src="./asset/nwobi.jpeg" 
@@ -501,9 +501,7 @@ lightbox.addEventListener('click', (e) => {
                 </div>
             </div>
             
-            <!-- Vice Principal Admin -->
-            
-                 <!-- Dean of Students 
+       
             
            
             <div class="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all group">
@@ -515,11 +513,11 @@ lightbox.addEventListener('click', (e) => {
                         M.A. in Counseling Psychology
                     </p>
                 </div>
-            </div>-->
+            </div>
             
         </div>
     </div>
-</section>
+</section>-->
 
 <!-- Leadership Team -->
 <section class="py-20 bg-slate-50 dark:bg-slate-900">

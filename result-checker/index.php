@@ -5,6 +5,7 @@ include '../includes/header.php';
 
 // Fetch sessions from database
 $sessions_query = $conn->query("SELECT id, session_name FROM academic_sessions ORDER BY id DESC");
+$terms = $conn->query("SELECT id, term_name, session_id FROM terms ORDER BY id")->fetch_all(MYSQLI_ASSOC);
 
 // Check for error messages from view-result.php
 $error = '';
@@ -21,6 +22,9 @@ if (isset($_GET['error'])) {
             break;
         case 'no_student':
             $error = 'Student ID not found. Please check your registration number and try again.';
+            break;
+        case 'not_published':
+            $error = 'Results for this session and term have not been published yet. Your PIN was not used.';
             break;
         case 'no_results':
             $error = 'No results found for the selected session and term. Results may not have been published yet.';
@@ -148,9 +152,6 @@ if (isset($_GET['error'])) {
                             style="background-image: url('data:image/svg+xml;charset=UTF-8,%3csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27currentColor%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3e%3cpolyline points=%276 9 12 15 18 9%27%3e%3c/polyline%3e%3c/svg%3e'); background-position: right 1rem center; background-size: 1.5em 1.5em;"
                         >
                             <option value="">Select Term</option>
-                            <option value="1" <?php echo (isset($_GET['term_id']) && $_GET['term_id'] == '1') ? 'selected' : ''; ?>>First Term</option>
-                            <option value="2" <?php echo (isset($_GET['term_id']) && $_GET['term_id'] == '2') ? 'selected' : ''; ?>>Second Term</option>
-                            <option value="3" <?php echo (isset($_GET['term_id']) && $_GET['term_id'] == '3') ? 'selected' : ''; ?>>Third Term</option>
                         </select>
                     </div>
                 </div>
@@ -207,6 +208,20 @@ if (isset($_GET['error'])) {
 </section>
 
 <script>
+// Terms belong to a session, so list the ones for the chosen session
+const TERMS = <?php echo json_encode($terms, JSON_HEX_TAG); ?>;
+const SELECTED_TERM = <?php echo intval($_GET['term_id'] ?? 0); ?>;
+const sessionSelect = document.getElementById('session_id');
+const termSelect = document.getElementById('term_id');
+function loadTerms() {
+    termSelect.length = 1;
+    TERMS.filter(t => t.session_id == sessionSelect.value).forEach(t => {
+        termSelect.add(new Option(t.term_name, t.id, false, t.id == SELECTED_TERM));
+    });
+}
+sessionSelect.addEventListener('change', loadTerms);
+loadTerms();
+
 // Auto-format PIN input: GOLA-XXXX-XXXX-XXXX
 document.getElementById('pin_code').addEventListener('input', function(e) {
     let val = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');

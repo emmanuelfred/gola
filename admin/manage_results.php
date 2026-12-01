@@ -44,6 +44,17 @@ select:disabled{opacity:0.5;cursor:not-allowed;}
     <p class="text-slate-500 text-sm mt-1">Choose how you want to enter results, then fill in the details below.</p>
 </div>
 
+<a href="publish_results.php" class="mb-6 flex flex-wrap items-center justify-between gap-4 bg-primary text-white rounded-xl p-5 hover:bg-primary/90 transition-all">
+    <div class="flex items-center gap-3">
+        <span class="material-symbols-outlined text-gold text-3xl">publish</span>
+        <div>
+            <p class="font-bold">Publish Class Results</p>
+            <p class="text-sm text-slate-300">Calculate positions for a class and publish its results.</p>
+        </div>
+    </div>
+    <span class="material-symbols-outlined text-gold">arrow_forward</span>
+</a>
+
 <!-- ── MODE SELECTOR ────────────────────────────────────────────── -->
 <div class="mb-6">
     <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Step 1 — Choose Entry Mode</p>

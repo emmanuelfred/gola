@@ -361,27 +361,117 @@ include 'includes/header.php';
     <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="text-center mb-12">
             <h2 class="text-4xl font-display font-black text-primary dark:text-gold mb-3">Frequently Asked Questions</h2>
-            <p class="text-slate-500 dark:text-slate-400">Everything you need to know about joining GOLA</p>
+            <p class="font-bold text-slate-700 dark:text-slate-300 mb-4">Discover GOLA &ndash; Where Future Leaders Are Made</p>
+            <p class="text-slate-500 dark:text-slate-400 mb-4">At Goodness Omogo Leadership Academy, we believe that education goes beyond the classroom. We are committed to nurturing academically excellent, morally upright, confident, disciplined and responsible young leaders. Our educational philosophy focuses on developing the mind, body, character and spirit of every child.</p>
+            <p class="text-slate-500 dark:text-slate-400">Below are answers to frequently asked questions to help parents understand our academy and make informed decisions about their children's education.</p>
         </div>
-        <div class="space-y-3">
-            <?php foreach ([
-                ['When is the next entrance examination?', $exam_date ? 'Our next entrance examination is scheduled for '.date('l, F j, Y', strtotime($exam_date)).'. '.($exam_venue?'It will be held at: '.$exam_venue.'. ':'').'Register early as spaces fill up quickly.' : 'Entrance examination dates are announced each term. Complete the inquiry form above and our admissions team will notify you of the next available date.'],
-                ['Are boarding facilities available?', 'Yes — GOLA is a full boarding institution. We offer supervised dormitories with 24/7 care, nutritious meals three times daily, a structured daily timetable, and comprehensive pastoral support. Boarding is compulsory for all students.'],
-                ['What curriculum does GOLA follow?', 'We follow the Nigerian National Curriculum (NERDC) with international standards integration. Students prepare for WAEC and NECO examinations while developing 21st-century skills through our leadership development programme.'],
-                ['What is the application fee?', 'The non-refundable application fee is ₦'.number_format(floatval($app_fee_amount)).'. This covers processing, entrance examination materials, and administrative costs. Separate fees apply for tuition and boarding.'],
-                ['What documents do I need to apply?', 'You will need: a copy of your last school result, a birth certificate or declaration of age, two recent passport photographs, and proof of payment of the application fee.'],
-                ['Are scholarships or bursaries available?', 'Yes. We offer merit-based scholarships for academically exceptional students and need-based bursaries. Please contact the admissions office directly to discuss eligibility and requirements.'],
-            ] as [$q, $a]): ?>
-            <details class="group bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <summary class="flex items-center justify-between px-6 py-5 cursor-pointer font-bold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-sm">
-                    <?php echo $q; ?>
-                    <span class="material-symbols-outlined text-gold flex-shrink-0 group-open:rotate-180 transition-transform">expand_more</span>
-                </summary>
-                <div class="px-6 pb-5 text-slate-600 dark:text-slate-400 text-sm leading-relaxed border-t border-slate-100 dark:border-slate-700 pt-4">
-                    <?php echo $a; ?>
+        <?php
+        $faq_groups = [
+            'Admission and Registration' => [
+                ["Is admission currently open?", "Yes! Admission is open for the second term of the 2026/2027 academic session."],
+                ["Which classes are available for admission?", "We are currently admitting students into Junior Secondary School One (JSS 1) only."],
+                ["When is the next entrance examination?", "Saturday, December 12, 2026, at 10:00 a.m."],
+                ["How can I obtain an admission form?", "Admission forms are available on our website at <a href=\"https://golaedu.com/\" class=\"font-bold underline\">https://golaedu.com/</a> or at the academy on the examination day."],
+                ["Where is GOLA located?", "Goodness Omogo Leadership Academy is located in Ntezi, Ishielu Local Government Area, Ebonyi State, Nigeria."],
+                ["Will transportation be available on the examination day?", "Yes. A bus will be available at the Pastoral Centre, Abakaliki, at 7:00 a.m. to convey candidates to the examination venue."],
+                ["Can my child transfer from another school?", "Yes. Students in JSS 1 may apply for admission, subject to our admission requirements."],
+                ["My child previously took the GOLA entrance examination but did not enrol. Can we still apply?", "Absolutely! We encourage parents to contact our admission office for further guidance."],
+                ["Does GOLA admit both boys and girls?", "Yes. GOLA is a coeducational boarding academy with separate residential facilities for boys and girls."],
+                ["Can parents visit the academy before enrolling their children?", "Certainly! We warmly welcome prospective parents to visit our campus, explore our beautiful facilities and interact with our management team."],
+            ],
+            'School Fees and Financial Information' => [
+                ["How much is the admission package for new students?", "The admission package is ₦350,000, covering school fees, school uniforms, bed, cupboard, locker and stool."],
+                ["How much are subsequent term fees?", "Subsequent term fees are currently ₦200,000 per term."],
+                ["Can school fees be paid in instalments?", "Parents requiring special payment arrangements are encouraged to contact the Director for consideration."],
+                ["Are scholarships or financial assistance available?", "Parents with exceptional financial circumstances may contact the Director to discuss possible assistance."],
+                ["How do I know what my child needs to bring?", "Our school prospectus provides information about personal belongings, educational materials and other items required for boarding students."],
+                ["How do I make school fee payments?", "Parents will receive official payment instructions from the academy's admission office."],
+            ],
+            'Academic Excellence and Leadership Development' => [
+                ["What makes GOLA different from other schools?", "GOLA combines academic excellence with leadership development, moral education, spiritual formation, sports, technology and practical learning. Our goal is to educate the whole child and prepare students for lifelong success."],
+                ["What curriculum does GOLA follow?", "GOLA provides junior secondary education alongside leadership studies, character development, practical education and extracurricular learning opportunities."],
+                ["Does GOLA teach leadership as a subject?", "Yes. Leadership Studies is an important component of our educational programme, helping students develop confidence, integrity, responsibility, effective communication and decision-making skills."],
+                ["What is the GOLA Leadership Forum?", "The Leadership Forum provides opportunities for students to learn from experienced leaders, mentors and professionals who inspire them to discover and develop their leadership potential."],
+                ["Does GOLA provide computer education?", "Yes. Our computer laboratory supports digital literacy, technology education and practical computer skills, preparing students for an increasingly digital world."],
+                ["Does GOLA have a library?", "Yes. Our library encourages reading, research, creativity, intellectual curiosity and independent learning."],
+                ["How will my child catch up after joining in the second term?", "Our academic team will assess your child's learning needs and identify appropriate academic support to facilitate a smooth transition."],
+                ["Does GOLA organise educational excursions?", "Yes. Educational excursions are an important part of our commitment to learning beyond the classroom, exposing students to real-world experiences, professional environments and career opportunities."],
+                ["Does GOLA encourage practical learning and entrepreneurship?", "Yes. We encourage creativity, innovation, problem-solving, practical skills, agricultural learning and entrepreneurial thinking."],
+                ["How can parents monitor their children's academic progress?", "Parents receive information about their children's academic performance through examination results, progress reports and communication with the academy."],
+            ],
+            'Boarding, Health, Welfare and Security' => [
+                ["Is GOLA a boarding school?", "Yes. GOLA provides a structured boarding environment that promotes independence, discipline, friendship, responsibility and academic development."],
+                ["What boarding facilities are available?", "Our academy has separate boys' and girls' dormitories, dining facilities, a school clinic and residential support facilities designed to promote students' comfort and wellbeing."],
+                ["Who takes care of the students?", "Our teachers, caregivers, matron, nurse and other support staff contribute to the welfare, safety and holistic development of our students."],
+                ["Does GOLA have a school clinic?", "Yes. Our school clinic and nurse attend to students' healthcare needs and help coordinate further medical attention when necessary."],
+                ["How secure is the academy?", "GOLA has security personnel and controlled campus access to promote the safety and wellbeing of students, staff and visitors."],
+                ["How are students fed?", "The academy has a kitchen and dining hall dedicated to providing meals for boarding students."],
+                ["Can parents visit or communicate with their children?", "Yes. Parents can visit and communicate with their children in accordance with the academy's approved visitation and communication arrangements."],
+                ["What if my child has special medical or dietary needs?", "Parents are encouraged to disclose such needs during admission so that appropriate arrangements can be discussed with management."],
+            ],
+            'Sports, Extracurricular Activities and Spiritual Formation' => [
+                ["What sporting activities are available at GOLA?", "<p>Goodness Omogo Leadership Academy offers a wide range of sporting and athletic activities designed to promote physical fitness, teamwork, discipline, confidence, healthy competition and leadership development.</p>
+                    <p class=\"mt-3\"><strong>Team and racket sports:</strong> Football, basketball, volleyball, handball, badminton and table tennis.</p>
+                    <p class=\"mt-3\"><strong>Track events:</strong> Sprint races, middle-distance races, long-distance races and relay races.</p>
+                    <p class=\"mt-3\"><strong>Field events:</strong> Long jump, triple jump, high jump, javelin throw, discus throw and shot put.</p>
+                    <p class=\"mt-3\">At GOLA, sports are an essential component of holistic education. We encourage students to discover and develop their sporting talents while cultivating resilience, determination, sportsmanship and leadership skills.</p>"],
+                ["Does GOLA provide extracurricular activities?", "Yes. Students participate in leadership programmes, sports, educational excursions, social activities, practical learning and other enriching experiences that help them discover their talents and develop their potential beyond the classroom."],
+                ["Is GOLA a faith-based academy?", "Yes. GOLA is a faith-based institution committed to Christian values, moral integrity, spiritual development, compassion and respect for others."],
+                ["Can children from other religious backgrounds apply?", "Parents from other religious backgrounds are encouraged to contact our admission office to discuss admission requirements and the academy's spiritual formation programme."],
+                ["How does GOLA promote discipline and good character?", "We emphasise respect, honesty, responsibility, accountability, self-discipline, compassion and service to others. We believe that true leadership begins with good character."],
+                ["How can I learn more about GOLA or speak directly with the Director?", "You can explore our website, visit our academy or contact our Director, Rev. Fr. Dr. Peter Omogo, directly on <a href=\"tel:+2349125128213\" class=\"font-bold underline\">09125128213</a>."],
+            ],
+        ];
+        ?>
+        <div class="space-y-10">
+            <?php foreach ($faq_groups as $group => $faqs): ?>
+            <div>
+                <h3 class="text-xl font-display font-black text-primary dark:text-gold mb-4"><?php echo $group; ?></h3>
+                <div class="space-y-3">
+                    <?php foreach ($faqs as [$q, $a]): ?>
+                    <details class="group bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                        <summary class="flex items-center justify-between gap-4 px-6 py-5 cursor-pointer font-bold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-sm">
+                            <?php echo $q; ?>
+                            <span class="material-symbols-outlined text-gold flex-shrink-0 group-open:rotate-180 transition-transform">expand_more</span>
+                        </summary>
+                        <div class="px-6 pb-5 text-slate-600 dark:text-slate-400 text-sm leading-relaxed border-t border-slate-100 dark:border-slate-700 pt-4">
+                            <?php echo $a; ?>
+                        </div>
+                    </details>
+                    <?php endforeach; ?>
                 </div>
-            </details>
+            </div>
             <?php endforeach; ?>
+        </div>
+
+        <div class="mt-16 text-center">
+            <h3 class="text-2xl font-display font-black text-primary dark:text-gold mb-4">Give Your Child the Gift of an Exceptional Education</h3>
+            <p class="text-slate-600 dark:text-slate-400 mb-4">At Goodness Omogo Leadership Academy, we are not simply preparing children to pass examinations. We are preparing them to face life's challenges, discover their talents, develop their character and become responsible leaders who will positively transform society.</p>
+            <p class="text-slate-600 dark:text-slate-400 mb-4">Our commitment is to provide an education that inspires excellence, nurtures creativity, develops leadership, strengthens faith and promotes physical and emotional wellbeing.</p>
+            <p class="font-bold text-slate-900 dark:text-white">Education Beyond the Classroom. Leadership Beyond the Ordinary.</p>
+        </div>
+
+        <div class="mt-10 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 sm:p-8">
+            <h3 class="text-xl font-display font-black text-primary dark:text-gold text-center mb-6">Second-Term Admission Now Open &ndash; JSS 1 Only</h3>
+            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <?php foreach ([
+                    ["Academic Session", "2026/2027"],
+                    ["Entrance Examination", "Saturday, December 12, 2026"],
+                    ["Time", "10:00 a.m."],
+                    ["Venue", "Goodness Omogo Leadership Academy, Ntezi."],
+                    ["Transportation", "A bus will be available at the Pastoral Centre, Abakaliki, at 7:00 a.m. on the examination day."],
+                    ["Website", "<a href=\"https://golaedu.com/\" class=\"underline\">https://golaedu.com/</a>"],
+                    ["Admission Enquiries", "<a href=\"tel:+2349125128213\" class=\"underline\">09125128213</a>"],
+                    ["Director", "Rev. Fr. Dr. Peter Omogo"],
+                ] as [$label, $value]): ?>
+                <div>
+                    <dt class="font-bold text-slate-900 dark:text-white"><?php echo $label; ?></dt>
+                    <dd class="text-slate-600 dark:text-slate-400"><?php echo $value; ?></dd>
+                </div>
+                <?php endforeach; ?>
+            </dl>
+            <p class="mt-6 text-center font-bold text-slate-900 dark:text-white">Enrol your child today and become part of the GOLA family!</p>
+            <p class="mt-2 text-center font-display font-black text-primary dark:text-gold">To Learn. To Grow. To Lead.</p>
         </div>
     </div>
 </section>

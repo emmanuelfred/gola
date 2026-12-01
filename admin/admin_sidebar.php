@@ -110,6 +110,10 @@
                     <span class="material-symbols-outlined text-xl">assignment</span>
                     <span class="font-medium">Results</span>
                 </a>
+                <a href="publish_results.php" class="sidebar-link <?php echo basename($_SERVER['PHP_SELF'])=='publish_results.php'?'active':''; ?> flex items-center gap-3 pl-8 pr-4 py-2.5 rounded-lg hover:bg-white/5 transition-all">
+                    <span class="material-symbols-outlined text-base">publish</span>
+                    <span class="font-medium text-sm">Publish Class Results</span>
+                </a>
                 <?php endif; ?>
                 <?php if (userCan('scratch_cards')): ?>
                 <a href="manage_scratch_cards.php" class="sidebar-link <?php echo basename($_SERVER['PHP_SELF']) == 'manage_scratch_cards.php' ? 'active' : ''; ?> flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/5 transition-all">

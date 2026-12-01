@@ -264,14 +264,14 @@ include 'includes/header.php';
                 </p>
                 <div class="pt-4">
                     <p class="font-display text-2xl text-primary dark:text-gold font-bold">Rev. Fr. Dr. Okwoeze Peter Omogo</p>
-                    <p class="text-slate-500 dark:text-slate-400 italic">Founder</p>
+                    <p class="text-slate-500 dark:text-slate-400 italic">Founder/ Director</p>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- Statistics Section -->
+<!-- Statistics Section 
 <section class="py-16 bg-primary text-white">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-8">
@@ -293,7 +293,7 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
-</section>
+</section>-->
 
 <!-- News & Announcements Section -->
 <section class="py-20 bg-slate-50 dark:bg-slate-900">
